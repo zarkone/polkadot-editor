@@ -40,9 +40,13 @@ function DocEditor({ collab }: { collab: Collab }) {
     const [contributors, setContributors] = useState<string[]>([identity.address]);
     const [syncing, setSyncing] = useState<Set<string>>(new Set());
     const [copied, setCopied] = useState(false);
+    const [dirty, setDirty] = useState(false);
+    const [autosave, setAutosave] = useState(false);
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         sync.onContributors = setContributors;
+        sync.onDirty = setDirty;
         sync.onIncoming = (from) => setSyncing((s) => new Set(s).add(from));
         sync.onSettled = (from) =>
             setSyncing((s) => {
@@ -51,6 +55,16 @@ function DocEditor({ collab }: { collab: Collab }) {
                 return next;
             });
     }, [sync]);
+
+    const save = async () => {
+        setSaving(true);
+        await sync.save();
+        setSaving(false);
+    };
+    const toggleAutosave = (on: boolean) => {
+        setAutosave(on);
+        sync.setAutosave(on);
+    };
 
     const editor = useCreateBlockNote({
         collaboration: {
@@ -103,9 +117,26 @@ function DocEditor({ collab }: { collab: Collab }) {
                     })}
                 </div>
 
-                <button className="share-btn" onClick={share}>
-                    {copied ? "Copied ✓" : "Share"}
-                </button>
+                <div className="toolbar">
+                    <label className="autosave">
+                        <input
+                            type="checkbox"
+                            checked={autosave}
+                            onChange={(e) => toggleAutosave(e.target.checked)}
+                        />
+                        Autosave 5s
+                    </label>
+                    <button
+                        className={`save-btn ${dirty ? "is-dirty" : ""}`}
+                        onClick={save}
+                        disabled={saving || !dirty}
+                    >
+                        {saving ? "Saving…" : dirty ? "Save" : "Saved ✓"}
+                    </button>
+                    <button className="share-btn" onClick={share}>
+                        {copied ? "Copied ✓" : "Share"}
+                    </button>
+                </div>
             </header>
 
             <section className="how">

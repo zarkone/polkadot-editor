@@ -3,9 +3,6 @@ import type { BusEnvelope, DocBus } from "./docBus";
 import type { BlobStore } from "./blobStore";
 import { hl } from "./mergeHighlight";
 
-const DEBOUNCE_MS = 1500; // snapshot ~1.5s after edits stop → batches a burst
-//                           of typing into one attributed chunk.
-
 /**
  * Syncs a Yjs doc via snapshot *pointers*:
  *  - local edits → (debounced) upload full state to the BlobStore → broadcast its CID
@@ -21,11 +18,18 @@ export class SnapshotSync {
     private self: string;
     private timer: number | undefined;
     private prevHead: number | undefined;
+    private dirty = false;
     private contributors = new Set<string>();
+
+    /** When true, save automatically `autosaveDelayMs` after edits stop. */
+    autosave = false;
+    autosaveDelayMs = 5000;
 
     /** Returns the local editor's current cursor head (set by App). */
     getCursor?: () => number;
     onContributors?: (list: string[]) => void;
+    /** Fires when there are/aren't unsaved local edits. */
+    onDirty?: (dirty: boolean) => void;
     /** A peer's snapshot pointer arrived; their blob is being fetched. */
     onIncoming?: (from: string) => void;
     /** A peer's snapshot finished merging (or failed) — stop showing "syncing". */
@@ -46,12 +50,33 @@ export class SnapshotSync {
 
     private onLocalUpdate = (_update: Uint8Array, origin: unknown) => {
         if (origin === this) return; // a merge we applied — don't re-snapshot
-        this.scheduleSnapshot();
+        this.markDirty(true);
+        if (this.autosave) this.scheduleSnapshot();
     };
 
     private scheduleSnapshot() {
         window.clearTimeout(this.timer);
-        this.timer = window.setTimeout(() => void this.publishSnapshot(false), DEBOUNCE_MS);
+        this.timer = window.setTimeout(() => void this.save(), this.autosaveDelayMs);
+    }
+
+    /** Publish the current state now (a "Save"). No-op if nothing changed. */
+    async save(): Promise<void> {
+        window.clearTimeout(this.timer);
+        if (!this.dirty) return;
+        this.markDirty(false);
+        await this.publishSnapshot(false);
+    }
+
+    setAutosave(on: boolean) {
+        this.autosave = on;
+        if (on && this.dirty) this.scheduleSnapshot();
+        else if (!on) window.clearTimeout(this.timer);
+    }
+
+    private markDirty(d: boolean) {
+        if (this.dirty === d) return;
+        this.dirty = d;
+        this.onDirty?.(d);
     }
 
     private async publishSnapshot(bulk: boolean) {
