@@ -105,6 +105,11 @@
 .save-btn.is-dirty:hover {
     background: #6d28d9;
 }
+.save-btn.is-err {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #fff;
+}
 .share-btn {
     background: #1a1a1a;
     border-color: #1a1a1a;
