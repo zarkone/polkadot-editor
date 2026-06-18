@@ -1,0 +1,126 @@
+import * as Y from "yjs";
+import type { BusEnvelope, DocBus } from "./docBus";
+import type { BlobStore } from "./blobStore";
+import { hl } from "./mergeHighlight";
+
+const DEBOUNCE_MS = 1500; // snapshot ~1.5s after edits stop → batches a burst
+//                           of typing into one attributed chunk.
+
+/**
+ * Syncs a Yjs doc via snapshot *pointers*:
+ *  - local edits → (debounced) upload full state to the BlobStore → broadcast its CID
+ *  - inbound CID → announce (ghost) → fetch blob → merge (highlight) → settle
+ *
+ * The bus carries only tiny pointers; the document blobs live in the BlobStore
+ * (Bulletin). Yjs merges are conflict-free, so concurrent snapshots converge.
+ */
+export class SnapshotSync {
+    private doc: Y.Doc;
+    private bus: DocBus;
+    private blobs: BlobStore;
+    private self: string;
+    private timer: number | undefined;
+    private prevHead: number | undefined;
+    private contributors = new Set<string>();
+
+    /** Returns the local editor's current cursor head (set by App). */
+    getCursor?: () => number;
+    onContributors?: (list: string[]) => void;
+    /** A peer's snapshot pointer arrived; their blob is being fetched. */
+    onIncoming?: (from: string) => void;
+    /** A peer's snapshot finished merging (or failed) — stop showing "syncing". */
+    onSettled?: (from: string) => void;
+
+    constructor(doc: Y.Doc, bus: DocBus, blobs: BlobStore) {
+        this.doc = doc;
+        this.bus = bus;
+        this.blobs = blobs;
+        this.self = bus.selfAddress;
+        this.contributors.add(this.self);
+
+        doc.on("update", this.onLocalUpdate);
+        bus.subscribe(this.onEnvelope);
+        bus.send({ from: this.self, t: "hello" });
+        window.addEventListener("beforeunload", this.destroy);
+    }
+
+    private onLocalUpdate = (_update: Uint8Array, origin: unknown) => {
+        if (origin === this) return; // a merge we applied — don't re-snapshot
+        this.scheduleSnapshot();
+    };
+
+    private scheduleSnapshot() {
+        window.clearTimeout(this.timer);
+        this.timer = window.setTimeout(() => void this.publishSnapshot(false), DEBOUNCE_MS);
+    }
+
+    private async publishSnapshot(bulk: boolean) {
+        const head = this.getCursor?.() ?? 0;
+        const anchor = bulk ? head : this.prevHead ?? head;
+        const state = Y.encodeStateAsUpdate(this.doc);
+        const cid = await this.blobs.put(state);
+        this.bus.send({
+            from: this.self,
+            t: "snapshot",
+            cid,
+            pos: head,
+            anchor,
+            ...(bulk ? { b: 1 as const } : {}),
+        });
+        if (!bulk) this.prevHead = head;
+    }
+
+    private onEnvelope = async (env: BusEnvelope) => {
+        if (env.from === this.self) return;
+        const isNew = this.addContributor(env.from);
+
+        if (env.t === "hello") {
+            // Greet back ONLY for a newly-seen peer (else two tabs ping-pong
+            // hellos forever). New peer → reply + hand over our state.
+            if (isNew) {
+                this.bus.send({ from: this.self, t: "hello" });
+                void this.publishSnapshot(true);
+            }
+            return;
+        }
+
+        if (env.t === "snapshot" && env.cid) {
+            const bulk = env.b === 1;
+
+            // Stage 1 — announced: ghost at the sender's reported cursor.
+            if (!bulk) {
+                hl.incoming.set(env.from, env.pos ?? 0);
+                this.onIncoming?.(env.from);
+            }
+
+            // Stage 2 — fetch the blob from the store (Bulletin).
+            const bytes = await this.blobs.get(env.cid);
+
+            // Stage 3 — land it, highlighting the sender's typed range.
+            hl.incoming.delete(env.from);
+            if (bytes) {
+                if (!bulk) {
+                    const a = env.anchor ?? env.pos ?? 0;
+                    const p = env.pos ?? a;
+                    hl.merge = { address: env.from, from: Math.min(a, p), to: Math.max(a, p) };
+                }
+                Y.applyUpdate(this.doc, bytes, this);
+            }
+            this.onSettled?.(env.from);
+        }
+    };
+
+    private addContributor(address: string): boolean {
+        if (this.contributors.has(address)) return false;
+        this.contributors.add(address);
+        this.onContributors?.([...this.contributors]);
+        return true;
+    }
+
+    destroy = () => {
+        window.clearTimeout(this.timer);
+        this.doc.off("update", this.onLocalUpdate);
+        this.bus.destroy();
+        window.removeEventListener("beforeunload", this.destroy);
+    };
+}

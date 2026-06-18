@@ -5,6 +5,14 @@
     background: #fafafa;
 }
 
+.loading {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    color: #6b7280;
+    font-size: 14px;
+}
+
 .app-header {
     position: sticky;
     top: 0;
@@ -24,28 +32,50 @@
     color: #1a1a1a;
 }
 
-.app-room {
+.app-sub {
     font-size: 12px;
-    font-weight: 500;
-    color: #6b7280;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #9ca3af;
 }
 
-.app-status {
+.contributors {
     margin-left: auto;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.contributor {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 3px 8px;
+    border: 1px solid;
+    border-radius: 999px;
+    background: #fff;
+}
+
+.contributor .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.share-btn {
     font-size: 12px;
     font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 999px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #1a1a1a;
+    color: #fff;
+    cursor: pointer;
 }
-
-.app-status--local {
-    color: #6b7280;
-    background: #f1f1f1;
-}
-
-.app-status--live {
-    margin-left: auto;
+.share-btn:hover {
+    background: #333;
 }
 
 .editor-shell {
@@ -56,6 +86,123 @@
     padding: 32px 16px 96px;
 }
 
-.editor-shell .bn-container {
-    background: transparent;
+/* --- Attributed merge highlight --- */
+
+/* Inline highlight over the just-merged text; --o (1→0) fades it out. */
+.merge-hl {
+    background: color-mix(in srgb, var(--c) calc(var(--o) * 28%), transparent);
+    border-radius: 2px;
+    transition: background 0.14s linear;
+}
+
+/* A named cursor at the end of the merged range, fading over ~1.2s. */
+.merge-cursor {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    vertical-align: text-bottom;
+    animation: mergeCursorFade 1.2s ease-out forwards;
+}
+.merge-caret {
+    position: absolute;
+    left: -1px;
+    bottom: 0;
+    width: 2px;
+    height: 1.2em;
+    background: var(--c);
+    border-radius: 1px;
+}
+.merge-label {
+    position: absolute;
+    left: -1px;
+    bottom: 1.2em;
+    transform: translateY(2px);
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    background: var(--c);
+    padding: 2px 5px;
+    border-radius: 4px 4px 4px 0;
+}
+
+@keyframes mergeCursorFade {
+    0%,
+    70% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+/* --- Incoming ghost (snapshot announced, blob still fetching) --- */
+.merge-ghost {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    vertical-align: text-bottom;
+}
+.merge-ghost-bar {
+    position: absolute;
+    left: -1px;
+    bottom: 0;
+    width: 14px;
+    height: 1.2em;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--c) 22%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent) inset;
+    animation: ghostPulse 0.9s ease-in-out infinite;
+}
+.merge-ghost-label {
+    position: absolute;
+    left: -1px;
+    bottom: 1.2em;
+    transform: translateY(2px);
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    background: var(--c);
+    padding: 2px 5px;
+    border-radius: 4px 4px 4px 0;
+    opacity: 0.85;
+}
+
+@keyframes ghostPulse {
+    0%,
+    100% {
+        opacity: 0.4;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+/* Contributor chip pulses while that author's snapshot is in flight. */
+.contributor.is-syncing {
+    animation: chipPulse 0.9s ease-in-out infinite;
+}
+.sync-spin {
+    display: inline-block;
+    margin-left: 2px;
+    animation: spin 0.9s linear infinite;
+}
+@keyframes chipPulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.55;
+    }
+}
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
