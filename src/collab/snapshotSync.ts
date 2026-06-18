@@ -63,8 +63,8 @@ export class SnapshotSync {
     async save(): Promise<void> {
         window.clearTimeout(this.timer);
         if (!this.dirty) return;
-        this.markDirty(false);
-        await this.publishSnapshot(false);
+        await this.publishSnapshot(false); // throws if the pointer can't be sent
+        this.markDirty(false); // only mark clean once it actually went out
     }
 
     setAutosave(on: boolean) {
@@ -83,8 +83,10 @@ export class SnapshotSync {
         const head = this.getCursor?.() ?? 0;
         const anchor = bulk ? head : this.prevHead ?? head;
         const state = Y.encodeStateAsUpdate(this.doc);
+        console.log("[sync] publishing snapshot, bulk=", bulk, "bytes=", state.length);
         const cid = await this.blobs.put(state);
-        this.bus.send({
+        console.log("[sync] blob stored → cid", cid.slice(0, 12));
+        await this.bus.send({
             from: this.self,
             t: "snapshot",
             cid,
@@ -92,6 +94,7 @@ export class SnapshotSync {
             anchor,
             ...(bulk ? { b: 1 as const } : {}),
         });
+        console.log("[sync] pointer sent");
         if (!bulk) this.prevHead = head;
     }
 

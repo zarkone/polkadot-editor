@@ -43,6 +43,7 @@ function DocEditor({ collab }: { collab: Collab }) {
     const [dirty, setDirty] = useState(false);
     const [autosave, setAutosave] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [saveErr, setSaveErr] = useState(false);
 
     useEffect(() => {
         sync.onContributors = setContributors;
@@ -58,8 +59,14 @@ function DocEditor({ collab }: { collab: Collab }) {
 
     const save = async () => {
         setSaving(true);
-        await sync.save();
-        setSaving(false);
+        try {
+            await sync.save();
+            setSaveErr(false);
+        } catch {
+            setSaveErr(true);
+        } finally {
+            setSaving(false);
+        }
     };
     const toggleAutosave = (on: boolean) => {
         setAutosave(on);
@@ -127,11 +134,17 @@ function DocEditor({ collab }: { collab: Collab }) {
                         Autosave 5s
                     </label>
                     <button
-                        className={`save-btn ${dirty ? "is-dirty" : ""}`}
+                        className={`save-btn ${dirty || saveErr ? "is-dirty" : ""} ${saveErr ? "is-err" : ""}`}
                         onClick={save}
-                        disabled={saving || !dirty}
+                        disabled={saving || (!dirty && !saveErr)}
                     >
-                        {saving ? "Saving…" : dirty ? "Save" : "Saved ✓"}
+                        {saving
+                            ? "Saving…"
+                            : saveErr
+                              ? "Save failed — retry"
+                              : dirty
+                                ? "Save"
+                                : "Saved ✓"}
                     </button>
                     <button className="share-btn" onClick={share}>
                         {copied ? "Copied ✓" : "Share"}

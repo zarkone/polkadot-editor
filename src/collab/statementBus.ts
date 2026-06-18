@@ -26,12 +26,21 @@ export class StatementBus implements DocBus {
         return new StatementBus(client, account.address);
     }
 
-    send(env: BusEnvelope) {
-        void this.client.publish(env, { topic2: TOPIC });
+    async send(env: BusEnvelope) {
+        try {
+            const ok = await this.client.publish(env, { topic2: TOPIC });
+            console.log("[sb] publish", env.t, "ok=", ok);
+        } catch (e) {
+            console.warn("[sb] publish FAILED", env.t, e);
+            throw e;
+        }
     }
 
     subscribe(cb: (env: BusEnvelope) => void) {
-        this.sub = this.client.subscribe<BusEnvelope>((s) => cb(s.data), { topic2: TOPIC });
+        this.sub = this.client.subscribe<BusEnvelope>((s) => {
+            console.log("[sb] recv", s.data?.t, "from", String(s.data?.from).slice(0, 8));
+            cb(s.data);
+        }, { topic2: TOPIC });
     }
 
     destroy() {
