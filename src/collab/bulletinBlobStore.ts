@@ -43,8 +43,11 @@ export class BulletinBlobStore implements BlobStore {
 
     async get(cid: string): Promise<Uint8Array | null> {
         try {
-            return await this.client.fetchBytes(cid);
-        } catch {
+            const bytes = await this.client.fetchBytes(cid);
+            console.log("[bb] fetchBytes ok", bytes.length, "B for", cid.slice(0, 14));
+            return bytes;
+        } catch (e) {
+            console.warn("[bb] fetchBytes FAILED for", cid.slice(0, 14), e);
             return null; // not yet propagated / unavailable
         }
     }

@@ -114,6 +114,7 @@ export class SnapshotSync {
 
         if (env.t === "snapshot" && env.cid) {
             const bulk = env.b === 1;
+            console.log("[sync] snapshot pointer from", env.from.slice(0, 8), "bulk=", bulk, "→ fetching", env.cid.slice(0, 14));
 
             // Stage 1 — announced: ghost at the sender's reported cursor.
             if (!bulk) {
@@ -123,6 +124,7 @@ export class SnapshotSync {
 
             // Stage 2 — fetch the blob from the store (Bulletin).
             const bytes = await this.blobs.get(env.cid);
+            console.log("[sync] fetched blob:", bytes ? `${bytes.length}B` : "NULL");
 
             // Stage 3 — land it, highlighting the sender's typed range.
             hl.incoming.delete(env.from);
@@ -133,6 +135,7 @@ export class SnapshotSync {
                     hl.merge = { address: env.from, from: Math.min(a, p), to: Math.max(a, p) };
                 }
                 Y.applyUpdate(this.doc, bytes, this);
+                console.log("[sync] ✓ merged from", env.from.slice(0, 8));
             }
             this.onSettled?.(env.from);
         }
