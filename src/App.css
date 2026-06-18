@@ -11,7 +11,7 @@
     z-index: 10;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 12px;
     padding: 12px 20px;
     background: #ffffff;
     border-bottom: 1px solid #ececec;
@@ -24,7 +24,15 @@
     color: #1a1a1a;
 }
 
+.app-room {
+    font-size: 12px;
+    font-weight: 500;
+    color: #6b7280;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 .app-status {
+    margin-left: auto;
     font-size: 12px;
     font-weight: 600;
     padding: 4px 10px;
@@ -34,6 +42,10 @@
 .app-status--local {
     color: #6b7280;
     background: #f1f1f1;
+}
+
+.app-status--live {
+    margin-left: auto;
 }
 
 .editor-shell {
