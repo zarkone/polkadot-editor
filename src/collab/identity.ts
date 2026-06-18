@@ -15,7 +15,10 @@ export interface Identity {
 // its own participant with its own Polkadot account, so two tabs on one machine
 // collaborate as two distinct users (and a reload keeps the tab's account).
 class BrowserKvStore implements LocalKvStore {
-    constructor(private prefix: string) {}
+    private prefix: string;
+    constructor(prefix: string) {
+        this.prefix = prefix;
+    }
     private k(key: string) {
         return `${this.prefix}:${key}`;
     }

@@ -16,7 +16,8 @@ export function fromBase64(s: string): Uint8Array {
 
 /** Content address (hex sha-256) — stands in for a Bulletin CID. */
 export async function contentId(bytes: Uint8Array): Promise<string> {
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    // Copy into a fresh ArrayBuffer-backed view so the type satisfies BufferSource.
+    const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
     return Array.from(new Uint8Array(digest))
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");

@@ -10,7 +10,10 @@ import { signerManager } from "./polkadot";
  * works inside a Polkadot host (same as the RPS tutorial's Level 2).
  */
 export class BulletinBlobStore implements BlobStore {
-    private constructor(private client: CloudStorageClient) {}
+    private client: CloudStorageClient;
+    private constructor(client: CloudStorageClient) {
+        this.client = client;
+    }
 
     static async create(): Promise<BulletinBlobStore> {
         const client = await CloudStorageClient.create({
