@@ -108,6 +108,12 @@ function DocEditor({ collab }: { collab: Collab }) {
                 </button>
             </header>
 
+            <ul className="how">
+                <li>One shared document — everyone who opens this link edits the same page.</li>
+                <li>No server: each edit is snapshotted to decentralised storage (Bulletin), and a tiny pointer is gossiped over Polkadot’s Statement Store.</li>
+                <li>When a peer’s chunk lands, it highlights in their colour with their Polkadot account — so you can see contributions arrive over the network.</li>
+            </ul>
+
             <main className="editor-shell">
                 <BlockNoteView editor={editor} theme="light" />
             </main>
