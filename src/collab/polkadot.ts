@@ -1,9 +1,9 @@
 import { SignerManager, HostProvider } from "@parity/product-sdk-signer";
 
-// The app's product identity. Update to your deployed .dot domain (the host
+// The app's product identity — must match the deployed .dot domain (the host
 // scopes the product account + signing to this, like the RPS tutorial's
-// PRODUCT_ID). 9+ chars, ends in two digits.
-export const PRODUCT_ID = "blocksapp01.dot";
+// PRODUCT_ID).
+export const PRODUCT_ID = "blockeditor.dot";
 
 export const signerManager = new SignerManager({
     dappName: "blocks-collab",
