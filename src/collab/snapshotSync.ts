@@ -16,6 +16,8 @@ export class SnapshotSync {
     private bus: DocBus;
     private blobs: BlobStore;
     private self: string;
+    private inst = Math.random().toString(36).slice(2, 10); // unique per window
+    private knownInsts = new Set<string>(); // peer instances we've greeted
     private timer: number | undefined;
     private prevHead: number | undefined;
     private dirty = false;
@@ -44,7 +46,7 @@ export class SnapshotSync {
 
         doc.on("update", this.onLocalUpdate);
         bus.subscribe(this.onEnvelope);
-        bus.send({ from: this.self, t: "hello" });
+        bus.send({ from: this.self, t: "hello", inst: this.inst });
         window.addEventListener("beforeunload", this.destroy);
     }
 
@@ -89,6 +91,7 @@ export class SnapshotSync {
         await this.bus.send({
             from: this.self,
             t: "snapshot",
+            inst: this.inst,
             cid,
             pos: head,
             anchor,
@@ -99,20 +102,24 @@ export class SnapshotSync {
     }
 
     private onEnvelope = async (env: BusEnvelope) => {
-        if (env.from === this.self) return;
-        const isNew = this.addContributor(env.from);
+        if (env.inst && env.inst === this.inst) return; // our own echoed statement
+        this.addContributor(env.from); // contributors are account-based (for the UI)
 
         if (env.t === "hello") {
-            // Greet back ONLY for a newly-seen peer (else two tabs ping-pong
-            // hellos forever). New peer → reply + hand over our state.
-            if (isNew) {
-                this.bus.send({ from: this.self, t: "hello" });
+            // Greet back ONCE per peer INSTANCE (so two windows of one account
+            // still sync, and the handshake terminates). New instance → reply +
+            // hand over our current state for catch-up.
+            const inst = env.inst ?? env.from;
+            if (!this.knownInsts.has(inst)) {
+                this.knownInsts.add(inst);
+                this.bus.send({ from: this.self, t: "hello", inst: this.inst });
                 void this.publishSnapshot(true);
             }
             return;
         }
 
         if (env.t === "snapshot" && env.cid) {
+            if (env.inst) this.knownInsts.add(env.inst);
             const bulk = env.b === 1;
             console.log("[sync] snapshot pointer from", env.from.slice(0, 8), "bulk=", bulk, "→ fetching", env.cid.slice(0, 14));
 

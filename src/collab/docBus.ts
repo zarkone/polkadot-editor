@@ -10,7 +10,10 @@
  * chars). Every envelope is tagged with the sender's SS58 address → attribution.
  */
 export interface BusEnvelope {
-    from: string; // sender SS58 address
+    from: string; // sender SS58 address (for attribution / colour)
+    inst?: string; // per-instance id — distinguishes two windows of one account,
+    //                and lets us drop our OWN statements (the Statement Store
+    //                echoes them back) without dropping a peer on the same account
     t: "hello" | "snapshot";
     cid?: string; // for "snapshot": the blob's content id
     pos?: number; // sender's cursor head at snapshot time (for ghost + cursor)
