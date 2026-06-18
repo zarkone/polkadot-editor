@@ -108,11 +108,29 @@ function DocEditor({ collab }: { collab: Collab }) {
                 </button>
             </header>
 
-            <ul className="how">
-                <li>One shared document — everyone who opens this link edits the same page.</li>
-                <li>No server: each edit is snapshotted to decentralised storage (Bulletin), and a tiny pointer is gossiped over Polkadot’s Statement Store.</li>
-                <li>When a peer’s chunk lands, it highlights in their colour with their Polkadot account — so you can see contributions arrive over the network.</li>
-            </ul>
+            <section className="how">
+                <div className="how-card" style={{ "--accent": "#7c3aed" } as React.CSSProperties}>
+                    <span className="how-icon">📄</span>
+                    <div>
+                        <div className="how-title">One shared doc</div>
+                        <div className="how-desc">Everyone with the link edits the same page.</div>
+                    </div>
+                </div>
+                <div className="how-card" style={{ "--accent": "#0891b2" } as React.CSSProperties}>
+                    <span className="how-icon">🛰️</span>
+                    <div>
+                        <div className="how-title">No server</div>
+                        <div className="how-desc">Snapshots on Bulletin, pointers gossiped over Polkadot’s Statement Store.</div>
+                    </div>
+                </div>
+                <div className="how-card" style={{ "--accent": "#db2777" } as React.CSSProperties}>
+                    <span className="how-icon">🎨</span>
+                    <div>
+                        <div className="how-title">Watch it land</div>
+                        <div className="how-desc">Each peer’s chunk highlights in their colour, tagged with their account.</div>
+                    </div>
+                </div>
+            </section>
 
             <main className="editor-shell">
                 <BlockNoteView editor={editor} theme="light" />
