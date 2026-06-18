@@ -5,34 +5,35 @@ import * as Y from "yjs";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { SnapshotSync } from "./collab/snapshotSync";
-import { LocalBus } from "./collab/localBus";
-import { LocalBlobStore } from "./collab/blobStore";
-import { loadIdentity, colorFor, shorten, type Identity } from "./collab/identity";
+import { setupCollab, type Collab } from "./collab/setup";
+import { colorFor, shorten } from "./collab/identity";
 import { createMergeHighlightPlugin } from "./collab/mergeHighlight";
 import "./App.css";
 
 export default function App() {
-    const [identity, setIdentity] = useState<Identity | null>(null);
+    const [collab, setCollab] = useState<Collab | null>(null);
+    const [error, setError] = useState<string | null>(null);
     useEffect(() => {
-        loadIdentity().then(setIdentity);
+        setupCollab().then(setCollab, (e) => setError(String(e?.message ?? e)));
     }, []);
 
-    if (!identity) {
-        return <div className="loading">Minting your Polkadot identity…</div>;
+    if (error) {
+        return <div className="loading">Couldn’t connect: {error}</div>;
     }
-    return <DocEditor identity={identity} />;
+    if (!collab) {
+        return <div className="loading">Connecting…</div>;
+    }
+    return <DocEditor collab={collab} />;
 }
 
-function DocEditor({ identity }: { identity: Identity }) {
+function DocEditor({ collab }: { collab: Collab }) {
+    const { identity, bus, blobs, mode } = collab;
+
     const { doc, sync } = useMemo(() => {
         const doc = new Y.Doc();
-        // LocalBus (tabs) + LocalBlobStore (mock Bulletin) today; StatementBus +
-        // BulletinBlobStore drop in unchanged for cross-machine over Polkadot.
-        const bus = new LocalBus(identity.address);
-        const blobs = new LocalBlobStore();
         const sync = new SnapshotSync(doc, bus, blobs);
         return { doc, sync };
-    }, [identity]);
+    }, [bus, blobs]);
 
     useEffect(() => () => sync.destroy(), [sync]);
 
@@ -42,8 +43,7 @@ function DocEditor({ identity }: { identity: Identity }) {
 
     useEffect(() => {
         sync.onContributors = setContributors;
-        sync.onIncoming = (from) =>
-            setSyncing((s) => new Set(s).add(from));
+        sync.onIncoming = (from) => setSyncing((s) => new Set(s).add(from));
         sync.onSettled = (from) =>
             setSyncing((s) => {
                 const next = new Set(s);
@@ -61,7 +61,6 @@ function DocEditor({ identity }: { identity: Identity }) {
 
     useEffect(() => {
         editor._tiptapEditor.registerPlugin(createMergeHighlightPlugin());
-        // Let the sync engine read our cursor so snapshots carry their position.
         sync.getCursor = () => {
             try {
                 return editor.prosemirrorView.state.selection.head;
@@ -81,7 +80,9 @@ function DocEditor({ identity }: { identity: Identity }) {
         <div className="app">
             <header className="app-header">
                 <span className="app-title">▣ blocks</span>
-                <span className="app-sub">one shared doc · synced over Polkadot</span>
+                <span className="app-sub">
+                    one shared doc · {mode === "polkadot" ? "synced over Polkadot" : "local preview"}
+                </span>
 
                 <div className="contributors">
                     {contributors.map((addr) => {
